@@ -63,9 +63,9 @@ final class Model: ObservableObject {
         guard real != "/", !same(real, NSHomeDirectory()) else { message = "That is too much to open at once. Choose a folder inside it."; return }
         change { s in if !s.folders.contains(real) { s.folders.append(real) } }
     }
-    /// macOS runs a freshly downloaded app from a temporary place until it is moved, and that path would stop working.
+    /// macOS runs a freshly downloaded app from a temporary place until it is moved, or it was opened inside the disk image. That path would stop working.
     private var misplaced: Bool {
-        guard exePath.contains("/AppTranslocation/") else { return false }
+        guard exePath.contains("/AppTranslocation/") || exePath.hasPrefix("/Volumes/OkayFirst") else { return false }
         message = "Move OkayFirst to your Applications folder first, then open it from there."; return true
     }
     func connectTool(_ k: KnownTool, _ url: URL) {

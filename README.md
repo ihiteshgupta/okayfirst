@@ -23,8 +23,8 @@ Works with any tool that can run a local MCP server. Text only: no screenshots, 
 
 Needs macOS 14 or later. Built for Apple silicon and Intel; it has only been tried on Apple silicon so far.
 
-1. Download `OkayFirst-<version>.zip` from **Releases**, open it, and move OkayFirst to Applications.
-2. Open it. macOS blocks it the first time, because this early version is not notarised by Apple. Go to System Settings > Privacy & Security and choose **Open Anyway**. If you'd rather not, build it yourself.
+1. Download `OkayFirst-<version>.dmg` from **Releases**, open it, and drag OkayFirst onto Applications.
+2. Open OkayFirst from Applications. macOS blocks it the first time, because this early version is not notarised by Apple. Go to System Settings > Privacy & Security and choose **Open Anyway**. If you'd rather not, build it yourself.
 
 Or build it yourself, with Xcode 26 or later:
 
