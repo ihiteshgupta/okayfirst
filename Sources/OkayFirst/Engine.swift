@@ -6,7 +6,7 @@ import Core
 let pressRoles: Set<String> = ["AXButton", "AXCheckBox", "AXRadioButton", "AXDisclosureTriangle", "AXLink", "AXPopUpButton", "AXMenuButton"]
 let selectRoles: Set<String> = ["AXRow", "AXCell"]
 let typeRoles: Set<String> = ["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"]
-let maxElements = 400, maxChars = 12000, maxTyped = 5000
+let maxElements = 400, maxChars = 12000, maxTyped = 5000, maxShown = 400
 let idleLimit = 600.0, taskLimit = 1800.0
 let finderID = "com.apple.finder"
 
@@ -54,10 +54,13 @@ func liveTask(_ s: Session) throws -> Task {
     t.used = Date(); return t
 }
 /// Shows a card for one risky step. Returns only on a yes.
-func askRisky(_ t: Task, _ title: String, _ detail: String, _ icon: String, full: String = "") throws {
-    let c = Card(tool: t.who, icon: icon, risky: true, title: oneLine(title, 160), detail: detail.split(separator: "\n").map { oneLine(String($0), 260) }.joined(separator: "\n") + "\nThis is a risky step, so OkayFirst asks each time.", ok: "Allow Once", full: full)
-    guard !t.refused.contains(c.key) else { throw Failure("The owner already said no to that in this task. Nothing was done. Do not try another way.") }
-    guard try Cards.ask(c, t.session) != .no else { t.refused.insert(c.key); throw Failure("The owner said no, so nothing was done. Do not try another way or another tool.") }
+func askRisky(_ t: Task, _ title: String, _ detail: String, _ icon: String, full: String = "", pin: String = "") throws {
+    // Read again, a control gets a new id. So a no is remembered by what was asked, and only the open card is tied to the id.
+    let asked = title + "\n" + full
+    let c = Card(tool: t.who, icon: icon, risky: true, title: oneLine(title, 160), detail: detail.split(separator: "\n").map { oneLine(String($0), maxShown + 80) }.joined(separator: "\n") + "\nThis is a risky step, so OkayFirst asks each time.", ok: "Allow Once", full: full + "\n" + pin)
+    guard !t.refused.contains(asked) else { throw Failure("The owner already said no to that in this task. Nothing was done. Do not try another way.") }
+    guard t.refused.count < 3 else { throw Failure("The owner said no to several steps in this task, so risky steps are off until a new task. Tell the owner what is left.") }
+    guard try Cards.ask(c, t.session) != .no else { t.refused.insert(asked); throw Failure("The owner said no, so nothing was done. Do not try another way or another tool.") }
     _ = try liveTask(t.session)
 }
 
@@ -327,7 +330,7 @@ func press(_ t: Task, _ p: [String: Any]) throws -> String {
     guard (ax(i.el, kAXEnabledAttribute) as? Bool) != false else { throw Failure("That button is off right now.") }
     let shown = i.label.isEmpty ? "a button with no name" : "“\(i.label)”"
     if !safeLabels.contains(norm(i.label)) {
-        try askRisky(t, "Let \(t.who) press \(shown)?", "In \(t.app.name), window “\(oneLine(axStr(t.window, kAXTitleAttribute) ?? "untitled", 60))”.", icon(for: i.label), full: "\(p["id"] as? Int ?? -1)\n\(i.role)")
+        try askRisky(t, "Let \(t.who) press \(shown)?", "In \(t.app.name), window “\(oneLine(axStr(t.window, kAXTitleAttribute) ?? "untitled", 60))”.", icon(for: i.label), full: i.role, pin: "\(p["id"] as? Int ?? -1)")
         _ = try item(t, p)
         if t.isFinder { try approvedFolder(t) }
     }
@@ -349,8 +352,15 @@ func typeText(_ t: Task, _ p: [String: Any]) throws -> String {
     let result = replace ? text : before + text  // what the field will hold, also the part that was there already
     // Confirming a field can send a message, so it is risky everywhere but in a search box.
     if (replace && !before.isEmpty) || (submit && !search) {
-        try askRisky(t, replace && !before.isEmpty ? "Let \(t.who) replace the text in \(name)?" : "Let \(t.who) enter this text and confirm it?",
-                     "In \(t.app.name)." + (replace && !before.isEmpty ? "\nNow: \(oneLine(before, 200))" : "") + "\n\(submit ? "All that will be confirmed" : "New"): \(oneLine(result, 250))" + (result.count > 250 ? "\nOnly the start is shown; it has \(result.count) characters. Check the window first." : "") + (submit ? "\nIt is also confirmed, which can send it." : ""), "text.cursor", full: "\(p["id"] as? Int ?? -1)\n\(before)\n\(result)")
+        // What gets confirmed must fit on the card as a whole: a middle left out could hide anything.
+        guard !submit || result.count <= maxShown else { throw Failure("That text is too long to show the owner in full (\(result.count) characters, at most \(maxShown)), so it was not confirmed. Add it without submit and ask the owner to confirm it themselves.") }
+        let swap = replace && !before.isEmpty
+        var lines = ["In \(t.app.name)."]
+        if !before.isEmpty { lines.append("\(swap ? "Now" : "Already there"): \(bothEnds(before, maxShown))") }
+        lines.append("\(swap ? "New" : "Added"): \(bothEnds(text, maxShown))")
+        if submit { lines.append("It is also confirmed, which can send it.") }
+        try askRisky(t, swap ? "Let \(t.who) replace the text in \(name)?" : "Let \(t.who) enter this text in \(name) and confirm it?",
+                     lines.joined(separator: "\n"), "text.cursor", full: "\(before)\n\(result)\n\(submit)", pin: "\(p["id"] as? Int ?? -1)")
         _ = try item(t, p)
         guard (axStr(i.el, kAXValueAttribute) ?? "") == before else { throw Failure("The text changed while waiting. Call read_window again.") }
     }

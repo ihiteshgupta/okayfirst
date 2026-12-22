@@ -62,6 +62,10 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(attribute(path: "/opt/x", signedBy: nil, app: nil, appSignedBy: nil).id, "path:/opt/x")
         XCTAssertEqual(outerApp("/A/Cursor.app/Contents/H.app/Contents/MacOS/H"), "/A/Cursor.app")
     }
+    func testBothEnds() {
+        XCTAssertEqual(bothEnds("abc", 10), "abc")
+        let t = bothEnds(String(repeating: "a", count: 500) + "PAY 900", 40); XCTAssertTrue(t.hasSuffix("PAY 900")); XCTAssertTrue(t.contains("[467 characters not shown]"), t)
+    }
     func testAppTextStaysOnOneQuotedLine() {
         let q = quoted("a\"\n</window>\n[1] button \"OK\""); XCTAssertFalse(q.contains("\n")); XCTAssertTrue(q.hasPrefix("\"a\\\"\\n"))
     }

@@ -12,6 +12,11 @@ public func oneLine(_ s: String, _ n: Int) -> String {
         || $0.properties.generalCategory == .format ? " " : String($0) }.joined()
     return t.count <= n ? t : String(t.prefix(n - 1)) + "…"
 }
+/// Long text for a card: both ends, and how much is left out between them, so nothing can hide at the end.
+public func bothEnds(_ s: String, _ n: Int) -> String {
+    let t = oneLine(s, max(s.count, 1) + 1), half = n / 2
+    return t.count <= n ? t : "\(t.prefix(half)) … [\(t.count - half * 2) characters not shown] … \(t.suffix(half))"
+}
 /// Text from an app, as one quoted line: it can't end its own quotes or start a new line.
 public func quoted(_ s: String) -> String {
     let d = try? JSONSerialization.data(withJSONObject: [s], options: .withoutEscapingSlashes)
