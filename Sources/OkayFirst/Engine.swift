@@ -57,7 +57,7 @@ func liveTask(_ s: Session) throws -> Task {
 func askRisky(_ t: Task, _ title: String, _ detail: String, _ icon: String, full: String = "", pin: String = "") throws {
     // Read again, a control gets a new id. So a no is remembered by what was asked, and only the open card is tied to the id.
     let asked = title + "\n" + full
-    let c = Card(tool: t.who, icon: icon, risky: true, title: oneLine(title, 160), detail: detail.split(separator: "\n").map { oneLine(String($0), maxShown + 80) }.joined(separator: "\n") + "\nThis is a risky step, so OkayFirst asks each time.", ok: "Allow Once", full: full + "\n" + pin)
+    let c = Card(tool: t.who, icon: icon, risky: true, title: oneLine(title, 160), detail: detail.split(separator: "\n").map { bothEnds(String($0), maxShown + 80) }.joined(separator: "\n") + "\nThis is a risky step, so OkayFirst asks each time.", ok: "Allow Once", full: full + "\n" + pin)
     guard !t.refused.contains(asked) else { throw Failure("The owner already said no to that in this task. Nothing was done. Do not try another way.") }
     guard t.refused.count < 3 else { throw Failure("The owner said no to several steps in this task, so risky steps are off until a new task. Tell the owner what is left.") }
     guard try Cards.ask(c, t.session) != .no else { t.refused.insert(asked); throw Failure("The owner said no, so nothing was done. Do not try another way or another tool.") }
@@ -353,7 +353,7 @@ func typeText(_ t: Task, _ p: [String: Any]) throws -> String {
     // Confirming a field can send a message, so it is risky everywhere but in a search box.
     if (replace && !before.isEmpty) || (submit && !search) {
         // What gets confirmed must fit on the card as a whole: a middle left out could hide anything.
-        guard !submit || result.count <= maxShown else { throw Failure("That text is too long to show the owner in full (\(result.count) characters, at most \(maxShown)), so it was not confirmed. Add it without submit and ask the owner to confirm it themselves.") }
+        guard !submit || fitsCard(result, maxShown) else { throw Failure("That text can't be shown to the owner in full (at most \(maxShown) characters, none of them invisible), so it was not confirmed. Add it without submit and ask the owner to confirm it themselves.") }
         let swap = replace && !before.isEmpty
         var lines = ["In \(t.app.name)."]
         if !before.isEmpty { lines.append("\(swap ? "Now" : "Already there"): \(bothEnds(before, maxShown))") }

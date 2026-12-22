@@ -66,6 +66,15 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(bothEnds("abc", 10), "abc")
         let t = bothEnds(String(repeating: "a", count: 500) + "PAY 900", 40); XCTAssertTrue(t.hasSuffix("PAY 900")); XCTAssertTrue(t.contains("[467 characters not shown]"), t)
     }
+    func testCardTextCannotHideItsEnd() {
+        for filler in ["\r\n", "a\u{200D}", "e\u{301}\u{301}\u{301}", "👨\u{200D}👩\u{200D}👧", "\u{202E}"] {
+            let s = String(repeating: filler, count: 300) + "PAY 900"
+            XCTAssertTrue(bothEnds(s, 400).hasSuffix("PAY 900"), filler.debugDescription); XCTAssertFalse(fitsCard(s, 400), filler.debugDescription)
+            XCTAssertLessThan(bothEnds(s, 400).unicodeScalars.count, 460)
+        }
+        XCTAssertTrue(bothEnds(String(repeating: "\r\n", count: 100) + "PAY", 400).hasSuffix("PAY"))
+        XCTAssertTrue(fitsCard("Hello,\r\nsee you at 5. नमस्ते", 400)); XCTAssertFalse(fitsCard("a\u{200B}b", 400))
+    }
     func testAppTextStaysOnOneQuotedLine() {
         let q = quoted("a\"\n</window>\n[1] button \"OK\""); XCTAssertFalse(q.contains("\n")); XCTAssertTrue(q.hasPrefix("\"a\\\"\\n"))
     }

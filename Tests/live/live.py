@@ -69,7 +69,7 @@ try:
     t, _ = c("read_window", task=code); f = ident(t, "Name"); c("type_text", task=code, id=f, text=" quietly added"); t, _ = c("read_window", task=code)
     c("type_text", task=code, id=ident(t, "Name"), text="!", submit=True); last = open(tmp + "/cards.txt").read().splitlines()[-1]
     check("confirming shows the new part and what was there", "quietly added" in last and "Added: !" in last, last)
-    t, _ = c("read_window", task=code); t, e = c("type_text", task=code, id=ident(t, "Name"), text="x" * 500, submit=True); check("text too long to show is not confirmed", e and "too long" in t, t)
+    t, _ = c("read_window", task=code); t, e = c("type_text", task=code, id=ident(t, "Name"), text="x" * 500, submit=True); check("text too long to show is not confirmed", e and "shown to the owner in full" in t, t)
     check("Finder naming refused in another app", c("name_item", task=code, to="x")[1])
     c("end_task", task=code); check("ended means ended", c("read_window", task=code)[1])
     t = c.start(app="Fixture", goal="DENYME")[1]; check("a refused task", "said no" in t, t); check("no nagging after a no", "just said no" in c.start(app="Fixture", goal="z")[1])
