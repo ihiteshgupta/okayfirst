@@ -7,7 +7,7 @@ import Core
 func finder(_ body: String, _ args: [String] = []) throws -> String {
     let pr = Process(), out = Pipe(), err = Pipe(), ended = DispatchSemaphore(value: 0)
     pr.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-    pr.arguments = ["-e", "on run argv\ntell application \"Finder\"\n\(body)\nend tell\nend run"] + args
+    pr.arguments = ["-e", "on run argv\ntell application \"Finder\"\n\(body)\nend tell\nend run", "--"] + args  // "--": a name such as "-e..." is never read as an option
     pr.standardOutput = out; pr.standardError = err; pr.standardInput = FileHandle.nullDevice
     pr.terminationHandler = { _ in ended.signal() }
     guard (try? pr.run()) != nil else { throw Failure("Could not reach Finder.") }
@@ -106,7 +106,7 @@ func nameItem(_ t: Task, _ to: String, from: String?) throws -> String {
             throw Failure("There is no item with exactly that name in the approved folder.")
         }
         _ = try find()
-        try askRisky(t, "Let \(t.who) rename “\(from)” to “\(to)”?", "In Finder, folder \((f as NSString).lastPathComponent).", "pencil")
+        try askRisky(t, "Let \(t.who) rename “\(from)” to “\(to)”?", "In Finder, folder \((f as NSString).lastPathComponent).\nNow: \(from)\nNew: \(to)", "pencil", full: [f, from, to].joined(separator: "\n"))
         try approvedFolder(t); path = try find()
     } else {
         guard let m = t.made else { throw Failure("There is no new folder waiting for a name. To rename something else, give from.") }

@@ -37,8 +37,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSAppleEventsUsageDescription</key><string>Makes and names folders in the Finder window you approve, without bringing Finder to the front.</string>
 </dict></plist>
 PLIST
-if [[ -n "$SIGN_ID" ]]; then codesign --force --options runtime --entitlements scripts/app.entitlements -s "$SIGN_ID" "$APP"
-elif [[ -n "$DEV_SIGN" ]]; then codesign --force -s - -i $ID -r="designated => identifier \"$ID\"" "$APP"
-else codesign --force -s - -i $ID "$APP"; fi
+SIGN=(codesign --force --options runtime --entitlements scripts/app.entitlements)   # hardened: no other code can be loaded into it
+if [[ -n "$SIGN_ID" ]]; then $SIGN -s "$SIGN_ID" "$APP"
+elif [[ -n "$DEV_SIGN" ]]; then $SIGN -s - -i $ID -r="designated => identifier \"$ID\"" "$APP"
+else $SIGN -s - -i $ID "$APP"; fi
 mkdir -p "$(dirname "$DEST")"; rm -rf "$DEST"; mv "$APP" "$DEST"
 echo "built: $DEST"

@@ -12,6 +12,11 @@ public func oneLine(_ s: String, _ n: Int) -> String {
         || $0.properties.generalCategory == .format ? " " : String($0) }.joined()
     return t.count <= n ? t : String(t.prefix(n - 1)) + "…"
 }
+/// Text from an app, as one quoted line: it can't end its own quotes or start a new line.
+public func quoted(_ s: String) -> String {
+    let d = try? JSONSerialization.data(withJSONObject: [s], options: .withoutEscapingSlashes)
+    return d.flatMap { String(data: $0, encoding: .utf8) }.map { String($0.dropFirst().dropLast()) } ?? "\"\""
+}
 public func trimSlash(_ p: String) -> String { p.count > 1 && p.hasSuffix("/") ? String(p.dropLast()) : p }
 public func parentFolder(_ p: String) -> String { (trimSlash(p) as NSString).deletingLastPathComponent }
 /// A name that can't point anywhere but at one item in one folder.

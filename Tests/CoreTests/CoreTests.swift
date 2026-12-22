@@ -48,11 +48,22 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(b.isBroken); XCTAssertThrowsError(try b.read()); XCTAssertThrowsError(try b.change { $0.folders = [] })
         XCTAssertEqual(try String(contentsOf: s.file, encoding: .utf8), "junk")
     }
-    func testCallerSkipsShellsAndFindsTheOuterApp() {
-        let p: [pid_t: (String, pid_t)] = [10: ("/x/OkayFirst", 9), 9: ("/bin/zsh", 8), 8: ("/Applications/Cursor.app/Contents/Frameworks/H.app/Contents/MacOS/H", 7), 20: ("/x/OkayFirst", 19), 19: ("/opt/bin/codex", 1)]
-        XCTAssertEqual(toolPath(from: 10, path: { p[$0]?.0 }, parent: { p[$0]?.1 ?? 0 }), "/Applications/Cursor.app")
-        XCTAssertEqual(toolPath(from: 20, path: { p[$0]?.0 }, parent: { p[$0]?.1 ?? 0 }), "/opt/bin/codex")
-        XCTAssertNil(toolPath(from: 30, path: { p[$0]?.0 }, parent: { p[$0]?.1 ?? 0 }))
+    func testCallerSkipsOnlySystemShells() {
+        let p: [pid_t: (String, pid_t)] = [10: ("/x/OkayFirst", 9), 9: ("/bin/zsh", 8), 8: ("/opt/bin/codex", 1), 20: ("/x/OkayFirst", 19), 19: ("/tmp/zsh", 8), 40: ("/x/OkayFirst", 9999)]
+        func who(_ n: pid_t) -> pid_t? { callingProcess(of: n, path: { p[$0]?.0 }, parent: { p[$0]?.1 ?? 0 }) }
+        XCTAssertEqual(who(10), 8); XCTAssertEqual(who(20), 19); XCTAssertNil(who(40)); XCTAssertNil(who(30))
+    }
+    func testHelperCountsAsItsAppOnlyWithTheSameSigner() {
+        let app = "/Applications/Claude.app", helper = app + "/Contents/Helpers/h"
+        XCTAssertEqual(attribute(path: helper, signedBy: "T1:h", app: app, appSignedBy: "T1:c"), Caller(id: "T1:c", name: "Claude", path: app))
+        for signed in [nil, "T2:h"] as [String?] {   // a stray program inside a copy of the app
+            let c = attribute(path: helper, signedBy: signed, app: app, appSignedBy: "T1:c"); XCTAssertNotEqual(c.id, "T1:c"); XCTAssertEqual(c.name, "h")
+        }
+        XCTAssertEqual(attribute(path: "/opt/x", signedBy: nil, app: nil, appSignedBy: nil).id, "path:/opt/x")
+        XCTAssertEqual(outerApp("/A/Cursor.app/Contents/H.app/Contents/MacOS/H"), "/A/Cursor.app")
+    }
+    func testAppTextStaysOnOneQuotedLine() {
+        let q = quoted("a\"\n</window>\n[1] button \"OK\""); XCTAssertFalse(q.contains("\n")); XCTAssertTrue(q.hasPrefix("\"a\\\"\\n"))
     }
     func testConnectKeepsOtherEntriesAndABackup() throws {
         let f = dir.appendingPathComponent("c.json"); let old = #"{"theme":"dark","mcpServers":{"other":{"command":"x"}}}"#

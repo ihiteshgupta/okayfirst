@@ -65,6 +65,9 @@ try:
     t, e = c("type_text", task=code, id=ids["Name"], text=" world"); check("adding text, no card", not e, t)
     t, _ = c("read_window", task=code); check("text landed and only the right buttons were pressed", "hello world" in t and "[New Note][Send]" in t and "[DENYME]" not in t, t)
     t, e = c("type_text", task=code, id=ident(t, "Name"), text="new", replace=True); check("replacing shows a card", not e and "replace the text" in open(tmp + "/cards.txt").read(), t)
+    t, _ = c("read_window", task=code); f = ident(t, "Name"); c("type_text", task=code, id=f, text=" quietly added"); t, _ = c("read_window", task=code)
+    c("type_text", task=code, id=ident(t, "Name"), text="!", submit=True); last = open(tmp + "/cards.txt").read().splitlines()[-1]
+    check("confirming shows everything in the field", "quietly added!" in last, last)
     check("Finder naming refused in another app", c("name_item", task=code, to="x")[1])
     c("end_task", task=code); check("ended means ended", c("read_window", task=code)[1])
     t = c.start(app="Fixture", goal="DENYME")[1]; check("a refused task", "said no" in t, t); check("no nagging after a no", "just said no" in c.start(app="Fixture", goal="z")[1])
@@ -101,6 +104,7 @@ try:
         t, e = c("press", task=code, menu=["File", "New Folder"]); check("new folder", not e, t)
         t, e = c("name_item", task=code, to="Hotels"); check("named without a card", not e and os.path.isdir(tmp + "/ok/Hotels"), t)
         t, e = c("name_item", task=code, **{"from": "In", "to": "Out"}); check("rename shows a card", not e and os.path.isdir(tmp + "/ok/Out") and "rename “In”" in open(tmp + "/cards.txt").read(), t)
+        t, e = c("name_item", task=code, **{"from": "Out", "to": "-e beep"}); check("a name like an option stays a name", not e and os.path.isdir(tmp + "/ok/-e beep"), t)
         t, e = c("name_item", task=code, to="../x"); check("a path is not a name", e and not os.path.exists(tmp + "/x"), t)
         t, e = c("read_window", task=code); check("Finder list is read", not e and "Hotels" in t, t); c("end_task", task=code)
         code, t = c.start(app="Finder", folder=tmp + "/private", goal="only once"); check("allowed for this task", bool(code) and tmp + "/private" not in settings()["folders"], t)
