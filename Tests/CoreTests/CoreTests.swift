@@ -73,7 +73,10 @@ final class CoreTests: XCTestCase {
             XCTAssertLessThan(bothEnds(s, 400).unicodeScalars.count, 460)
         }
         XCTAssertTrue(bothEnds(String(repeating: "\r\n", count: 100) + "PAY", 400).hasSuffix("PAY"))
-        XCTAssertTrue(fitsCard("Hello,\r\nsee you at 5. नमस्ते", 400)); XCTAssertFalse(fitsCard("a\u{200B}b", 400))
+        XCTAssertTrue(fitsCard("Hello,\r\nsee you at 5. नमस्ते", 400)); XCTAssertTrue(fitsCard("ok ❤\u{FE0F}\n\tbye", 400))
+        for c in ["\u{200B}", "\u{FE01}", "\u{FE0F}", "\u{E0100}", "\u{034F}", "\u{3164}", "\u{2800}", "\u{202E}", "\u{0}"] {
+            XCTAssertFalse(fitsCard("a\(c)b", 400), c.debugDescription); XCTAssertNotEqual(clean("a\(c)b"), "a\(c)b", c.debugDescription)
+        }
     }
     func testAppTextStaysOnOneQuotedLine() {
         let q = quoted("a\"\n</window>\n[1] button \"OK\""); XCTAssertFalse(q.contains("\n")); XCTAssertTrue(q.hasPrefix("\"a\\\"\\n"))

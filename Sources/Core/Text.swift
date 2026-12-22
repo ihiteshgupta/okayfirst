@@ -6,10 +6,22 @@ public struct Failure: Error { public let text: String; public init(_ t: String)
 public func norm(_ s: String) -> String {
     s.replacingOccurrences(of: "…", with: "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 }
-/// Text with every line break, control and invisible formatting character turned into a space. Nothing is cut.
+/// Text with every line break, control and formatting character turned into a space, and any other character that
+/// draws nothing turned into a visible box. Nothing is cut.
 public func clean(_ s: String) -> String {
-    s.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0)
-        || $0.properties.generalCategory == .format ? " " : String($0) }.joined()
+    var out = "", before: Unicode.Scalar?
+    for c in s.unicodeScalars {
+        if CharacterSet.controlCharacters.contains(c) || CharacterSet.newlines.contains(c) || c.properties.generalCategory == .format { out += " " }
+        else if drawsNothing(c, after: before) { out += "\u{25AF}" }
+        else { out.unicodeScalars.append(c) }
+        before = c
+    }
+    return out
+}
+/// Variation selectors, fillers, the blank Braille cell and the like. The one that makes an emoji colourful is fine.
+private func drawsNothing(_ c: Unicode.Scalar, after b: Unicode.Scalar?) -> Bool {
+    if c.value == 0xFE0F, let b, b.properties.isEmoji { return false }
+    return c.properties.isDefaultIgnorableCodePoint || c.value == 0x2800
 }
 /// One clean line, so text supplied by an AI tool or an app can't fake extra lines on a card or in the log.
 public func oneLine(_ s: String, _ n: Int) -> String { let t = clean(s); return t.count <= n ? t : String(t.prefix(n - 1)) + "…" }
@@ -22,7 +34,8 @@ public func bothEnds(_ s: String, _ n: Int) -> String {
 }
 /// True when a card can show the whole text as it is, with nothing invisible in it but line breaks and tabs.
 public func fitsCard(_ s: String, _ n: Int) -> Bool {
-    clean(s).unicodeScalars.count <= n && !s.unicodeScalars.contains { !"\n\r\t".unicodeScalars.contains($0) && clean(String($0)) == " " && $0 != " " }
+    let plain = String(s.map { $0.isNewline || $0 == "\t" ? " " : $0 })
+    return clean(s).unicodeScalars.count <= n && clean(plain) == plain
 }
 /// Text from an app, as one quoted line: it can't end its own quotes or start a new line.
 public func quoted(_ s: String) -> String {
