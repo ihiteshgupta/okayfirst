@@ -1,6 +1,6 @@
 .build/
 dist/
-.build-fixture/
+.build-*/
 build/
 dist/
 .DS_Store

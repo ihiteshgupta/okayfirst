@@ -114,11 +114,16 @@ private func openApp(_ a: AllowedApp) throws -> (NSRunningApplication, AXUIEleme
     guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: a.id) else { throw Failure("\(a.name) is not on this Mac.") }
     let c = NSWorkspace.OpenConfiguration(); c.activates = false; c.addsToRecentItems = false
     NSWorkspace.shared.openApplication(at: url, configuration: c)
-    for _ in 0..<60 {
+    var shown = false
+    for n in 0..<60 {
         usleep(250_000)
         guard let r = running(a.id) else { continue }
         let el = AXUIElementCreateApplication(r.processIdentifier)
-        guard !normalWindows(el).isEmpty else { continue }
+        if normalWindows(el).isEmpty {
+            // Started, but no window here: it may be on another desktop.
+            if n >= 8, !shown, r.isFinishedLaunching { shown = true; if let w = try showBriefly(r, { normalWindows(el).isEmpty ? nil : try pickWindow(a, r) }) { return (r, w) } }
+            continue
+        }
         usleep(500_000)  // let it finish placing its windows
         if let want = try workScreen() { for w in normalWindows(el) where screenOf(w)?.id != want.id { place(w, want) } }
         if let w = try pickWindow(a, r) { return (r, w) }
@@ -201,7 +206,7 @@ func startTask(_ p: [String: Any], _ s: Session) throws -> String {
     // Nothing is opened before the yes.
     if a.id == finderID {
         guard let run = r else { throw Failure("Finder is not running.") }
-        window = try finderWindow(AXUIElementCreateApplication(run.processIdentifier), folder!)
+        window = try finderWindow(run, folder!)
     } else if window == nil { let (run, w) = try openApp(a); r = run; window = w }
     guard let w = window, let run = r, axStr(w, kAXRoleAttribute) != nil else { throw Failure("That window was closed before the task started.") }
     try checkScreen(w)

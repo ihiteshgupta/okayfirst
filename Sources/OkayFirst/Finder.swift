@@ -49,8 +49,8 @@ func realFolder(_ said: String) -> String? {
     return FileManager.default.fileExists(atPath: p, isDirectory: &dir) && dir.boolValue ? p : nil
 }
 /// The Finder window that shows this folder. Opens a new one in the background if none does; windows elsewhere stay put.
-func finderWindow(_ appEl: AXUIElement, _ folder: String) throws -> AXUIElement {
-    let want = try workScreen()
+func finderWindow(_ run: NSRunningApplication, _ folder: String) throws -> AXUIElement {
+    let appEl = AXUIElementCreateApplication(run.processIdentifier), want = try workScreen()
     func look() throws -> AXUIElement? {
         for w in normalWindows(appEl) where want == nil || screenOf(w)?.id == want?.id {
             do { if same(try folderShown(w), folder) { return w } } catch let f as Failure { if !f.text.hasPrefix("Could not tell") { throw f } }
@@ -60,12 +60,28 @@ func finderWindow(_ appEl: AXUIElement, _ folder: String) throws -> AXUIElement 
     if let w = try look() { return w }
     guard let r = (want ?? screensNow().first { $0.isMain })?.rect else { throw Failure("No screen found.") }
     let x = Int(r.minX) + 80, y = Int(r.minY) + 80
+    // Finder also knows its windows on other desktops. One that shows this folder on the right screen is used again.
     _ = try finder("""
-    set w to make new Finder window to ((POSIX file (item 1 of argv)) as alias)
+    set f to ((POSIX file (item 1 of argv)) as alias)
+    repeat with w in (get every Finder window)
+      try
+        set b to bounds of w
+        set mx to ((item 1 of b) + (item 3 of b)) / 2
+        set my_ to ((item 2 of b) + (item 4 of b)) / 2
+        if (target of w as alias) is f and not (collapsed of w) and (item 6 of argv is "any" or (mx ≥ (item 7 of argv as integer) and mx < (item 8 of argv as integer) and my_ ≥ (item 9 of argv as integer) and my_ < (item 10 of argv as integer))) then
+          set index of w to 1
+          return "used"
+        end if
+      end try
+    end repeat
+    set w to make new Finder window to f
     set bounds of w to {(item 2 of argv) as integer, (item 3 of argv) as integer, (item 4 of argv) as integer, (item 5 of argv) as integer}
-    """, [folder, String(x), String(y), String(x + min(920, Int(r.width) - 120)), String(y + min(560, Int(r.height) - 160))])
-    for _ in 0..<8 { usleep(250_000); if let w = try look() { return w } }
-    throw Failure("Finder was asked to open that folder, but its window could not be found. Ask the owner to look.")
+    return "new"
+    """, [folder, String(x), String(y), String(x + min(920, Int(r.width) - 120)), String(y + min(560, Int(r.height) - 160)),
+          want == nil ? "any" : "one", String(Int(r.minX)), String(Int(r.maxX)), String(Int(r.minY)), String(Int(r.maxY))])
+    for _ in 0..<4 { if let w = try look() { return w }; usleep(250_000) }
+    if let w = try showBriefly(run, look) { return w }
+    throw Failure("Finder opened that folder, but its window can't be reached. Ask the owner to show it on their screen, then call start_task again.")
 }
 /// The approved folder, as long as the approved window still shows it and the owner still allows it.
 @discardableResult func approvedFolder(_ t: Task) throws -> String {

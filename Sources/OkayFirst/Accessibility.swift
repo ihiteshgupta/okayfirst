@@ -38,6 +38,20 @@ func normalWindows(_ app: AXUIElement) -> [AXUIElement] {
     axList(app, kAXWindowsAttribute).filter { axStr($0, kAXSubroleAttribute) == "AXStandardWindow" && (ax($0, kAXMinimizedAttribute) as? Bool) != true }
 }
 
+/// macOS lists only the windows on the desktop that is showing, so with a full-screen app in front the others are missing.
+/// Shows the app for a moment until `found` has what it needs, then goes back. A window found once can be used from anywhere.
+func showBriefly<T>(_ r: NSRunningApplication, _ found: () throws -> T?) throws -> T? {
+    func front(_ a: NSRunningApplication) {
+        a.activate(options: [])
+        AXUIElementSetAttributeValue(AXUIElementCreateApplication(a.processIdentifier), kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    }
+    let before = NSWorkspace.shared.frontmostApplication
+    defer { if let b = before, b.processIdentifier != r.processIdentifier { front(b) } }
+    front(r)
+    for _ in 0..<16 { usleep(250_000); if let t = try found() { return t } }
+    return nil
+}
+
 // MARK: the work screen
 func workScreen() throws -> Screen? {
     guard let w = try store.read().workScreen else { return nil }

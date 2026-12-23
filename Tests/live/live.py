@@ -103,6 +103,10 @@ try:
         c.quit(); a.terminate(); a.wait()
         if os.environ.get("OKF_WORKSCREEN"): settings(lambda d: d.update(workScreen=json.loads(os.environ["OKF_WORKSCREEN"])))
         a = app_start(); c = Client(); code, t = c.start(app="Finder", folder=tmp + "/ok", goal="make a folder"); check("Finder task", bool(code), t)
+        front = lambda: subprocess.run(["osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true"], capture_output=True, text=True).stdout.strip()
+        check("the owner's app is in front again", front() != "Finder", front())
+        count = lambda: int(sh("osascript", "-e", f'tell application "Finder" to count (get every Finder window whose name is "ok")').strip() or 0); n = count()
+        c("end_task", task=code); code, t = c.start(app="Finder", folder=tmp + "/ok", goal="again"); check("the open window is used again", bool(code) and count() == n, (n, count(), t))
         t, e = c("press", task=code, menu=["File", "New Folder"]); check("new folder", not e, t)
         t, e = c("name_item", task=code, to="Hotels"); check("named without a card", not e and os.path.isdir(tmp + "/ok/Hotels"), t)
         t, e = c("name_item", task=code, **{"from": "In", "to": "Out"}); check("rename shows a card", not e and os.path.isdir(tmp + "/ok/Out") and "rename “In”" in open(tmp + "/cards.txt").read(), t)
@@ -114,8 +118,14 @@ try:
         n = cards(); code, t = c.start(app="Finder", folder=tmp + "/private", goal="ALWAYSME"); check("next time it asks again, one card", bool(code) and cards() == n + 1, t)
         check("Always Allow is saved, Finder too", tmp + "/private" in settings()["folders"] and settings()["apps"][0]["id"] == "com.apple.finder", settings()); c("end_task", task=code)
         code, t = c.start(app="Finder", folder=tmp + "/private", goal="again"); check("then it is the normal task card", bool(code) and "Not allowed before" not in open(tmp + "/cards.txt").read().splitlines()[-1], t); c("end_task", task=code)
-        subprocess.run(["osascript", "-e", 'tell application "Finder" to close (every Finder window whose name is "private")'], capture_output=True)
-        subprocess.run(["osascript", "-e", f'tell application "Finder" to close (every Finder window whose name is "ok")'], capture_output=True)
+        for _ in range(3):  # Finder's numbering shifts while windows close
+            sh("osascript", "-e", f'''tell application "Finder"
+              repeat with i from (count of Finder windows) to 1 by -1
+                try
+                  if (POSIX path of (target of Finder window i as alias)) starts with "{tmp}/" then close Finder window i
+                end try
+              end repeat
+            end tell'''); time.sleep(0.5)
     c.quit()
 finally:
     for p in procs: p.poll() is None and p.terminate()
