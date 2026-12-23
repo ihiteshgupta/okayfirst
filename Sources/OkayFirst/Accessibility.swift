@@ -47,8 +47,8 @@ func showBriefly<T>(_ r: NSRunningApplication, _ found: () throws -> T?) throws 
     }
     let before = NSWorkspace.shared.frontmostApplication
     defer { if let b = before, b.processIdentifier != r.processIdentifier { front(b) } }
-    front(r)
-    for _ in 0..<16 { usleep(250_000); if let t = try found() { return t } }
+    // Asked again every 1.5 seconds: macOS ignores it while it is still sliding between desktops.
+    for n in 0..<24 { if n % 6 == 0 { front(r) }; usleep(250_000); if let t = try found() { return t } }
     return nil
 }
 

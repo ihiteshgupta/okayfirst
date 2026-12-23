@@ -152,7 +152,7 @@ private func findApp(_ said: String, _ set: Choices) throws -> AllowedApp? {
 
 /// Has this app any window at all, also on a desktop that is not showing? Says nothing about what is in it.
 private func hasWindowSomewhere(_ pid: pid_t) -> Bool {
-    let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    guard let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return true }  // can't tell: ask again
     return all.contains { w in
         guard w[kCGWindowOwnerPID as String] as? pid_t == pid, w[kCGWindowLayer as String] as? Int == 0, let b = w[kCGWindowBounds as String] as? [String: Double] else { return false }
         return (b["Width"] ?? 0) > 100 && (b["Height"] ?? 0) > 100
@@ -191,7 +191,9 @@ func startTask(_ p: [String: Any], _ s: Session) throws -> String {
         if let w = window { try checkScreen(w); s.window = (key, w); place = "window “\(oneLine(axStr(w, kAXTitleAttribute) ?? "untitled", 60))”" }
     }
     var once = false
-    if let g = s.granted, g.key == key, Date().timeIntervalSince(g.at) < 120 { once = g.once } else {
+    // A yes covers only the window its card named. One given before any window was known doesn't cover a window found since.
+    func covers(_ named: AXUIElement?) -> Bool { if let a = named, let b = window { return CFEqual(a, b) }; return named == nil && window == nil }
+    if let g = s.granted, g.key == key, Date().timeIntervalSince(g.at) < 120, covers(g.named) { once = g.once } else {
         let what = folder ?? a.id
         if !known, refusals.blocks(s.caller.id, what) { throw Failure("The owner said no to this a short while ago, so they were not asked again. Do not try another way. If they changed their mind, they can add it in OkayFirst > Apps & Folders.") }
         s.granted = nil
@@ -210,14 +212,14 @@ func startTask(_ p: [String: Any], _ s: Session) throws -> String {
             refresh()
         }
         once = !known && yes == .once
-        s.granted = (key, Date(), once)
+        s.granted = (key, Date(), once, window)
     }
     // Nothing is opened before the yes.
     if a.id == finderID {
         guard let run = r else { throw Failure("Finder is not running.") }
         window = try finderWindow(run, folder!)
     } else if window == nil {
-        let hadOne = r.map { hasWindowSomewhere($0.processIdentifier) } ?? false
+        let hadOne = running(a.id).map { hasWindowSomewhere($0.processIdentifier) } ?? false  // asked now, not before the card
         let (run, w) = try openApp(a)
         if hadOne {
             // The card could not name this window, because it was on another desktop. Ask again, now with its name.

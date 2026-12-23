@@ -5,7 +5,7 @@ import Core
 final class Session {
     let caller: Caller
     var code: String?                       // one connector can serve several chats, so only the approved one gets this
-    var granted: (key: String, at: Date, once: Bool)?   // allowed, but the window is still being opened
+    var granted: (key: String, at: Date, once: Bool, named: AXUIElement?)?   // allowed, but the window is still being opened
     var window: (key: String, el: AXUIElement)?  // the window named on the open card
     var refusedAt = Date.distantPast
     init(_ c: Caller) { caller = c }
