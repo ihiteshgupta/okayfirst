@@ -150,6 +150,15 @@ private func findApp(_ said: String, _ set: Choices) throws -> AllowedApp? {
     return hits.values.first.flatMap { h in set.apps.contains { $0.id == h.id && !$0.on } ? nil : h }
 }
 
+/// Has this app any window at all, also on a desktop that is not showing? Says nothing about what is in it.
+private func hasWindowSomewhere(_ pid: pid_t) -> Bool {
+    let all = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    return all.contains { w in
+        guard w[kCGWindowOwnerPID as String] as? pid_t == pid, w[kCGWindowLayer as String] as? Int == 0, let b = w[kCGWindowBounds as String] as? [String: Double] else { return false }
+        return (b["Width"] ?? 0) > 100 && (b["Height"] ?? 0) > 100
+    }
+}
+
 func startTask(_ p: [String: Any], _ s: Session) throws -> String {
     let set = try store.read()
     guard let said = p["app"] as? String, let a = try findApp(said, set) else { throw Failure("That app is switched off by the owner, or is not on this Mac.\n" + (try listAllowed())) }
@@ -207,7 +216,16 @@ func startTask(_ p: [String: Any], _ s: Session) throws -> String {
     if a.id == finderID {
         guard let run = r else { throw Failure("Finder is not running.") }
         window = try finderWindow(run, folder!)
-    } else if window == nil { let (run, w) = try openApp(a); r = run; window = w }
+    } else if window == nil {
+        let hadOne = r.map { hasWindowSomewhere($0.processIdentifier) } ?? false
+        let (run, w) = try openApp(a)
+        if hadOne {
+            // The card could not name this window, because it was on another desktop. Ask again, now with its name.
+            s.granted = nil; s.window = (key, w)
+            return try startTask(p, s)
+        }
+        r = run; window = w
+    }
     guard let w = window, let run = r, axStr(w, kAXRoleAttribute) != nil else { throw Failure("That window was closed before the task started.") }
     try checkScreen(w)
     guard s.isOn else { throw Failure("The owner switched this tool off.") }

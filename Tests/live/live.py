@@ -53,6 +53,7 @@ try:
     check("no card so far", "CARD|" not in open(tmp + "/cards.txt").read())
     check("reading without a task is refused", c("read_window", task="x")[1])
     code, t = c.start(app="Fixture", goal="test\nthe window"); check("task starts", bool(code), t)
+    last = open(tmp + "/cards.txt").read().splitlines()[-1]; check("the last card before the yes names the window", "window “Fixture”" in last, last)
     t, e = c("read_window", task=code); check("window is read", not e and "hello" in t, t); check("password is not read", "TOPSECRET" not in t and "never read" in t, t)
     check("another tool can't use the task", d("read_window", task=code)[1]); check("a wrong code is refused", c("read_window", task="bad")[1])
     check("a second task waits its turn", "Only one task" in d.start(app="Fixture", goal="y")[1])
